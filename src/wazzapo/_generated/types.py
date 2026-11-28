@@ -7,6 +7,28 @@ from __future__ import annotations
 from typing import Any, Dict, List, Literal, Optional, TypedDict, Union
 
 
+class _AccountOutRequired(TypedDict):
+    #: Почта входа владельца аккаунта, например dinara@example.kz
+    email: str
+    #: Среда ключа: live (рабочий ключ wz_live_) или sandbox (тестовый wz_test_: отправки и изменения не выполняются, ответы с id sandbox_…)
+    environment: Literal['live', 'sandbox']
+    #: id аккаунта Wazzapo (владельца ключа) строкой, например "1"
+    id: str
+
+
+class AccountOut(_AccountOutRequired, total=False):
+    #: Компания из профиля, например ТОО «Пример»; null, если не заполнена
+    company: Optional[str]
+    #: Когда зарегистрирован аккаунт, ISO 8601 UTC, например 2026-03-02T08:10:00+00:00
+    created_at: Optional[str]
+    #: Имя владельца аккаунта, например Динара Ахметова; null, если не заполнено
+    name: Optional[str]
+    #: Название тарифа, например Бизнес; null, если подписки нет
+    plan: Optional[str]
+    #: Часовой пояс аккаунта, например Asia/Almaty; null, если не задан
+    timezone: Optional[str]
+
+
 class _AddNoteInRequired(TypedDict):
     #: Текст заметки до 4096 символов, например «Перезвонить после 18:00». Клиент её не видит
     text: str
@@ -2299,6 +2321,7 @@ class WebhookWithSecretOut(_WebhookWithSecretOutRequired, total=False):
 
 
 __all__ = [
+    "AccountOut",
     "AddNoteIn",
     "AssignConversationIn",
     "AttributionSourceOut",

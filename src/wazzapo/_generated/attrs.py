@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 
 class SyncResources:
+    account: "_r.Account"
     contacts: "_r.Contacts"
     conversations: "_r.Conversations"
     deals: "_r.Deals"
@@ -26,6 +27,7 @@ class SyncResources:
 
 
 class AsyncResources:
+    account: "_r.AsyncAccount"
     contacts: "_r.AsyncContacts"
     conversations: "_r.AsyncConversations"
     deals: "_r.AsyncDeals"

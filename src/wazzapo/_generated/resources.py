@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, AsyncIterator, Dict, Iterator, List, Lite
 from .._files import FileInput, _file_part
 from .._http import _quote
 from .types import (
+    AccountOut,
     AddNoteIn,
     AssignConversationIn,
     BusinessProfileIn,
@@ -70,6 +71,8 @@ if TYPE_CHECKING:
     from .._client import AsyncWazzapo, Wazzapo
 
 __all__ = [
+    "Account",
+    "AsyncAccount",
     "Contacts",
     "AsyncContacts",
     "Conversations",
@@ -95,6 +98,88 @@ __all__ = [
     "Webhooks",
     "AsyncWebhooks",
 ]
+
+
+class Account:
+    """Методы account: get."""
+
+    def __init__(self, client: "Wazzapo") -> None:
+        self._client = client
+
+    def get(
+        self,
+        *,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> AccountOut:
+        """Аккаунт ключа
+
+        Чей ключ: id и имя владельца аккаунта, компания, тариф и среда ключа.
+
+        Используйте как проверку подключения (кнопка «Test connection» в n8n, Zapier, Make):
+        ответ 200 значит, что ключ действует. Ничего не меняет и не тратит лимит отправок.
+        Нужно право ключа account:read. Ошибки: 401 неверный ключ, 403 у ключа нет права account:read.
+
+        GET /api/v2/external/account
+
+        Аргументы:
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "AccountOut",
+            self._client._request(
+                "GET",
+                "/account",
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
+
+
+class AsyncAccount:
+    """Методы account: get."""
+
+    def __init__(self, client: "AsyncWazzapo") -> None:
+        self._client = client
+
+    async def get(
+        self,
+        *,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> AccountOut:
+        """Аккаунт ключа
+
+        Чей ключ: id и имя владельца аккаунта, компания, тариф и среда ключа.
+
+        Используйте как проверку подключения (кнопка «Test connection» в n8n, Zapier, Make):
+        ответ 200 значит, что ключ действует. Ничего не меняет и не тратит лимит отправок.
+        Нужно право ключа account:read. Ошибки: 401 неверный ключ, 403 у ключа нет права account:read.
+
+        GET /api/v2/external/account
+
+        Аргументы:
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "AccountOut",
+            await self._client._request(
+                "GET",
+                "/account",
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
 
 
 class Contacts:
@@ -5002,6 +5087,7 @@ class AsyncWebhooks:
 
 
 RESOURCES = {
+    "account": (Account, AsyncAccount),
     "contacts": (Contacts, AsyncContacts),
     "conversations": (Conversations, AsyncConversations),
     "deals": (Deals, AsyncDeals),
