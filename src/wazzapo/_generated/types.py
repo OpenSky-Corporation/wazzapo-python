@@ -877,7 +877,7 @@ class MessageSenderOut(_MessageSenderOutRequired, total=False):
     id: Optional[str]
     #: Имя сотрудника, название сценария или бота
     name: Optional[str]
-    #: Откуда отправлено: external_api (API), mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), id сотрудника тогда null; history_import: старая переписка, загруженная при подключении номера; null из кабинета
+    #: Откуда отправлено: external_api (API; у type=manager ответ через API с sender_user_id), mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), id сотрудника тогда null; history_import: старая переписка, загруженная при подключении номера; null из кабинета
     via: Optional[str]
     #: id сценария у workflow: тот же id, что в списке сценариев кабинета
     workflow_id: Optional[str]
@@ -919,7 +919,7 @@ class _PhoneNumberOutRequired(TypedDict):
 
 class PhoneNumberOut(_PhoneNumberOutRequired, total=False):
     """Подключённый номер WhatsApp."""
-    #: Канал: whatsapp, telegram, instagram, olx, satu (чат Satu.kz), email (почтовый ящик), webchat (чат на сайте). Отправить сообщение через POST /messages/send и шаблоны можно только у whatsapp
+    #: Канал: whatsapp, telegram, instagram, olx, satu (чат Satu.kz), email (почтовый ящик), webchat (чат на сайте). Отправить сообщение через POST /messages/send и шаблоны можно только у whatsapp; ответить клиенту в остальных каналах: POST /conversations/{conversation_id}/messages
     channel: str
     #: Подтверждён ли номер кодом из SMS или звонка
     code_verification_status: Optional[Literal['VERIFIED', 'NOT_VERIFIED', 'EXPIRED']]
@@ -1044,7 +1044,7 @@ class _RegisterPhoneNumberOutRequired(TypedDict):
 
 
 class RegisterPhoneNumberOut(_RegisterPhoneNumberOutRequired, total=False):
-    #: Канал: whatsapp, telegram, instagram, olx, satu (чат Satu.kz), email (почтовый ящик), webchat (чат на сайте). Отправить сообщение через POST /messages/send и шаблоны можно только у whatsapp
+    #: Канал: whatsapp, telegram, instagram, olx, satu (чат Satu.kz), email (почтовый ящик), webchat (чат на сайте). Отправить сообщение через POST /messages/send и шаблоны можно только у whatsapp; ответить клиенту в остальных каналах: POST /conversations/{conversation_id}/messages
     channel: str
     #: Подтверждён ли номер кодом из SMS или звонка
     code_verification_status: Optional[Literal['VERIFIED', 'NOT_VERIFIED', 'EXPIRED']]
@@ -1056,6 +1056,21 @@ class RegisterPhoneNumberOut(_RegisterPhoneNumberOutRequired, total=False):
     quality_rating: Optional[Literal['GREEN', 'YELLOW', 'RED', 'UNKNOWN']]
     #: Имя компании в WhatsApp, одобренное Meta, например «Салон Айгуль»
     verified_name: Optional[str]
+
+
+class SendConversationMessageIn(TypedDict, total=False):
+    #: Имя документа у клиента, например Прайс.pdf. Без него имя берётся из ссылки
+    filename: Optional[str]
+    #: Прямая ссылка на файл, которая открывается без входа, например https://example.kz/price.pdf. Обязательна для всех type, кроме text
+    media_url: Optional[str]
+    #: id сообщения этого диалога, на которое отвечаете (цитата): поле id из переписки или вебхука. Клиент видит цитату в WhatsApp
+    reply_to_message_id: Optional[str]
+    #: Какой сотрудник отвечает: id из GET /api/v2/external/team, например "7" (можно и числом). В переписке и вебхуках автором будет он, а бот в этом диалоге замолчит, как после ответа из «Чатов». Без поля автор ваша программа (sender.type = api), и бот продолжает отвечать
+    sender_user_id: Optional[str]
+    #: Текст сообщения, а с файлом подпись к нему (у audio подписи нет). До 4096 символов, в Instagram до 1000, в Messenger до 2000
+    text: Optional[str]
+    #: Что отправить: text (по умолчанию), image, video, audio, document. Файлы принимают не все каналы: Instagram image, video, audio; Satu и чат на сайте image, document; OLX только text
+    type: Literal['text', 'image', 'video', 'audio', 'document']
 
 
 class _SendMessageInRequired(TypedDict):
@@ -2244,7 +2259,7 @@ class WebhookPerson(TypedDict, total=False):
     name: Optional[str]
     #: manager (сотрудник), workflow (сценарий), chatbot (бот или ИИ-ассистент), broadcast (рассылка), api (ваша программа через API или MCP), contact (клиент), system (служебное)
     type: Optional[str]
-    #: Откуда отправлено: external_api, mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), сотрудника у него нет; embed у type=manager: из окна Wazzapo в вашей CRM, кто именно в crm_user
+    #: Откуда отправлено: external_api (у type=manager: ответ через API с sender_user_id), mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), сотрудника у него нет; embed у type=manager: из окна Wazzapo в вашей CRM, кто именно в crm_user
     via: Optional[str]
     #: id сценария у type=workflow
     workflow_id: Optional[str]
@@ -2544,6 +2559,7 @@ __all__ = [
     "ReactionOut",
     "RegisterPhoneNumberIn",
     "RegisterPhoneNumberOut",
+    "SendConversationMessageIn",
     "SendMessageIn",
     "SendMessageOut",
     "SetConversationStatusIn",
