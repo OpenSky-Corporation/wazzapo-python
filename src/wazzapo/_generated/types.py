@@ -215,6 +215,56 @@ class ContactUpdateIn(TypedDict, total=False):
     tags: Optional[List[str]]
 
 
+class _ContactUpsertInRequired(TypedDict):
+    #: Номер клиента, по нему ищется контакт: цифры с кодом страны, плюс в начале можно: 77071234567 или +77071234567. 8 в начале казахстанского номера заменяется на 7. Номер не похож на настоящий: 422 invalid_phone
+    phone: str
+
+
+class ContactUpsertIn(_ContactUpsertInRequired, total=False):
+    """Найти контакт по номеру и изменить или создать новый одним запросом."""
+    #: У найденного контакта меняются только переданные ключи, остальные поля остаются. Свои поля контакта из раздела «Поля контакта» в кабинете. Ключ: имя переменной поля (колонка «Переменная», например city или birthday; у поля без переменной его id). Значение по типу поля: текст и список строкой, число числом, флажок true/false, дата строкой ГГГГ-ММ-ДД. Пример: {"city": "Алматы", "orders_count": 3}. Поля, которых нет в кабинете: ошибка 422 unknown_custom_field
+    custom_fields: Optional[Dict[str, Any]]
+    #: Почта клиента, например aigul@example.kz. Не передано или пусто: не меняется
+    email: Optional[str]
+    #: Ваш id этого клиента в своей CRM или учётной системе, например 1c-00042. Wazzapo его не проверяет и не требует уникальности; найти контакт по нему: GET /contacts?external_id=1c-00042. Не передано или пусто: не меняется
+    external_id: Optional[str]
+    #: Имя клиента, как его видят менеджеры в диалогах и сделках, например Айгуль Серикова. Не передано или пусто: не меняется
+    name: Optional[str]
+    #: Метки. У найденного контакта заменяют весь список; не передано или null: метки не меняются. Метки контакта: любые строки, например vip или опт; по ним фильтрует ?tag= и сегменты рассылок. До 100 меток
+    tags: Optional[List[str]]
+
+
+class _ContactUpsertOutRequired(TypedDict):
+    #: true: контакта с этим номером не было и он создан; false: найден и изменён
+    created: bool
+    #: id контакта в Wazzapo, например 6712f0c4a1b2c3d4e5f60718: для GET, PATCH и DELETE /contacts/{contact_id}
+    id: str
+    #: Как контакт появился: manual (добавили в кабинете), whatsapp (сам написал в мессенджер), import (загрузили из файла), api (создан через API), email (пришло письмо)
+    source: str
+
+
+class ContactUpsertOut(_ContactUpsertOutRequired, total=False):
+    """Контакт после POST /contacts/upsert и признак, создан ли он этим запросом."""
+    #: Откуда пришёл клиент: реклама Meta, метки сайта (UTM), ссылка с меткой. null, если неизвестно
+    attribution: Optional[ContactAttributionOut]
+    #: Когда создан, ISO 8601 UTC
+    created_at: Optional[str]
+    #: Свои поля контакта из раздела «Поля контакта» в кабинете. Ключ: имя переменной поля (колонка «Переменная», например city или birthday; у поля без переменной его id). Значение по типу поля: текст и список строкой, число числом, флажок true/false, дата строкой ГГГГ-ММ-ДД. Пример: {"city": "Алматы", "orders_count": 3}. Поля, которых нет в кабинете: ошибка 422 unknown_custom_field
+    custom_fields: Dict[str, Any]
+    #: Почта клиента, например aigul@example.kz
+    email: Optional[str]
+    #: Ваш id этого клиента в своей CRM или учётной системе, например 1c-00042. Wazzapo его не проверяет и не требует уникальности; найти контакт по нему: GET /contacts?external_id=1c-00042
+    external_id: Optional[str]
+    #: Имя клиента, как его видят менеджеры в диалогах и сделках, например Айгуль Серикова
+    name: Optional[str]
+    #: Номер цифрами с кодом страны, без плюса и пробелов, например 77071234567
+    phone: Optional[str]
+    #: Метки контакта: любые строки, например vip или опт; по ним фильтрует ?tag= и сегменты рассылок. До 100 меток
+    tags: List[str]
+    #: Когда изменён в последний раз, ISO 8601 UTC
+    updated_at: Optional[str]
+
+
 class _ContactV2OutRequired(TypedDict):
     #: id контакта в Wazzapo, например 6712f0c4a1b2c3d4e5f60718: для GET, PATCH и DELETE /contacts/{contact_id}
     id: str
@@ -520,6 +570,97 @@ class DealUpdateIn(TypedDict, total=False):
     title: Optional[str]
 
 
+class _EmbedCrmUserInRequired(TypedDict):
+    #: id сотрудника в вашей CRM, например 42: латиница, цифры и знаки _ . : @ + -, до 128 символов. Один id это один сотрудник: по нему считается место тарифа и подписываются его сообщения
+    id: str
+    #: Имя сотрудника, например «Айгерим»: им подписаны сообщения, которые он отправит из окна, его видно в кабинете и в событиях вебхуков (поле crm_user)
+    name: str
+
+
+class EmbedCrmUserIn(_EmbedCrmUserInRequired, total=False):
+    """Сотрудник вашей CRM, который откроет окно."""
+    #: Почта сотрудника, например aigerim@example.kz. Совпала с почтой владельца или участника команды Wazzapo: сотрудник работает как этот участник (его каналы и диалоги) и место сверх своего не занимает. Не совпала или не передана: занимает место тарифа, как участник команды
+    email: Optional[str]
+
+
+class _EmbedCrmUserListOutRequired(TypedDict):
+    #: Сотрудники CRM, по имени
+    data: List[EmbedCrmUserOut]
+    #: true, если есть следующая страница
+    has_more: bool
+
+
+class EmbedCrmUserListOut(_EmbedCrmUserListOutRequired, total=False):
+    #: Передайте в ?cursor=, чтобы получить следующую страницу; null на последней
+    next_cursor: Optional[str]
+
+
+class _EmbedCrmUserOutRequired(TypedDict):
+    #: Когда сотруднику впервые выдали ссылку, ISO 8601 UTC, например 2026-12-15T09:15:00Z
+    created_at: str
+    #: id сотрудника в вашей CRM, как передан в crm_user.id, например 42
+    id: str
+    #: Имя сотрудника, например «Айгерим»
+    name: str
+    #: true: занимает место тарифа (почта не совпала с участником команды). false: работает как участник команды с этой почтой, отдельного места нет
+    takes_seat: bool
+
+
+class EmbedCrmUserOut(_EmbedCrmUserOutRequired, total=False):
+    """Сотрудник CRM, которому выдавали ссылку на окно."""
+    #: Почта сотрудника, если передана, например aigerim@example.kz
+    email: Optional[str]
+    #: Когда сотрудник последний раз открывал окно, ISO 8601 UTC, например 2026-12-15T09:15:00Z
+    last_seen_at: Optional[str]
+
+
+class _EmbedLinkCreateInRequired(TypedDict):
+    #: Сотрудник вашей CRM, который откроет окно
+    crm_user: EmbedCrmUserIn
+
+
+class EmbedLinkCreateIn(_EmbedLinkCreateInRequired, total=False):
+    #: Для view=card: телефон клиента, например 77071234567, плюс можно. Переписки ещё нет: окно предложит написать первым
+    client_phone: Optional[str]
+    #: Для view=card вместо телефона: id контакта из GET /contacts, например 6712f0c4a1b2c3d4e5f60719
+    contact_id: Optional[str]
+    #: Язык окна: ru, kk или en
+    lang: Literal['ru', 'kk', 'en']
+    #: Только диалоги этих номеров и каналов: phone_number_id из GET /phone-numbers. Не передан: все каналы, которые видит сотрудник
+    phone_number_ids: Optional[List[str]]
+    #: global: список диалогов и переписка, как раздел «Чат» кабинета. card: только переписка одного клиента, для карточки клиента в CRM: передайте client_phone или contact_id
+    view: Literal['global', 'card']
+
+
+class EmbedLinkOut(TypedDict):
+    """Ссылка на окно чата: откройте её в iframe на странице CRM."""
+    #: Сотрудник CRM, которому выдана ссылка
+    crm_user: EmbedCrmUserOut
+    #: До какого времени работает ссылка (сутки), ISO 8601 UTC, например 2026-12-15T09:15:00Z. Потом окно сообщит странице CRM событие link_expired: запросите новую ссылку
+    expires_at: str
+    #: id ссылки, например Xq3vN0aB7kLm2pQe; у тестового ключа начинается с sandbox_
+    link_id: str
+    #: Места тарифа после выдачи ссылки
+    seats: EmbedSeatsOut
+    #: Адрес для iframe. Секрет после «#» не уходит на сервер с адресом страницы; не пишите ссылку в журналы и не передавайте другому сотруднику: по ней окно открывается без входа
+    url: str
+    #: global или card, как в запросе
+    view: str
+
+
+class _EmbedSeatsOutRequired(TypedDict):
+    #: Из них занято сотрудниками CRM, например 1
+    crm_users: int
+    #: Занято мест вместе с владельцем, например 3
+    used: int
+
+
+class EmbedSeatsOut(_EmbedSeatsOutRequired, total=False):
+    """Места тарифа: владелец, участники команды и сотрудники CRM без учётной записи в команде."""
+    #: Мест в тарифе, например 5; null: без ограничения
+    limit: Optional[int]
+
+
 class _ErrorBodyRequired(TypedDict):
     #: Машинный код ошибки, на него ориентируйтесь в коде, например outside_24h_window. Список в описании API
     code: str
@@ -727,7 +868,7 @@ class MessageContext(TypedDict):
 
 
 class _MessageSenderOutRequired(TypedDict):
-    #: Кто написал: contact (клиент), manager (сотрудник), workflow (сценарий), chatbot (бот или ИИ-ассистент), broadcast (рассылка), api (ваша программа через API или MCP), system (служебное)
+    #: Кто написал: contact (клиент), manager (сотрудник, в том числе с телефона: via=phone), workflow (сценарий), chatbot (бот или ИИ-ассистент), broadcast (рассылка), api (ваша программа через API или MCP), system (служебное)
     type: str
 
 
@@ -736,7 +877,7 @@ class MessageSenderOut(_MessageSenderOutRequired, total=False):
     id: Optional[str]
     #: Имя сотрудника, название сценария или бота
     name: Optional[str]
-    #: Откуда отправлено: external_api (API), mcp, amocrm и другие интеграции; null из кабинета
+    #: Откуда отправлено: external_api (API), mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), id сотрудника тогда null; history_import: старая переписка, загруженная при подключении номера; null из кабинета
     via: Optional[str]
     #: id сценария у workflow: тот же id, что в списке сценариев кабинета
     workflow_id: Optional[str]
@@ -1310,6 +1451,8 @@ class _TemplateMessageInRequired(TypedDict):
 
 class TemplateMessageIn(_TemplateMessageInRequired, total=False):
     """Одобренный Meta шаблон и значения его переменных."""
+    #: Короткая запись значений переменных основного текста: ["Айгуль", "25 октября"] вместо {{1}} и {{2}}. Удобно для конструкторов связок (Albato и другие), где сложно собрать components. Пустые значения в конце списка отбрасываются. Нельзя вместе с components типа body (422 VALIDATION_ERROR); шапку и кнопки передавайте в components
+    body_parameters: Optional[List[str]]
     #: Значения переменных. Шаблону без переменных и без файла в шапке не нужны. Если в шапке картинка, видео или документ, передайте файл в каждой отправке
     components: List[TemplateComponentIn]
 
@@ -1566,6 +1709,14 @@ class _WebhookCreateInRequired(TypedDict):
 class WebhookCreateIn(_WebhookCreateInRequired, total=False):
     #: Подпись для себя, чтобы отличать приёмники, например «CRM: заявки». До 100 символов
     description: Optional[str]
+
+
+class WebhookCrmUser(TypedDict, total=False):
+    """Сотрудник вашей CRM, написавший из окна Wazzapo (POST /api/v2/external/embed/links)."""
+    #: id сотрудника в вашей CRM, как передан при выдаче ссылки
+    id: Optional[str]
+    #: Имя сотрудника в вашей CRM
+    name: Optional[str]
 
 
 class _WebhookDealRequired(TypedDict):
@@ -2083,6 +2234,8 @@ class WebhookOutgoingMessage(TypedDict, total=False):
 
 class WebhookPerson(TypedDict, total=False):
     """Кто сделал действие или сотрудник. type есть у отправителя и автора, у ответственного его нет."""
+    #: Только у via=embed: сотрудник вашей CRM, написавший из окна Wazzapo
+    crm_user: Optional[WebhookCrmUser]
     #: Почта сотрудника
     email: Optional[str]
     #: id сотрудника, как в GET /api/v2/external/team (там строкой)
@@ -2091,7 +2244,7 @@ class WebhookPerson(TypedDict, total=False):
     name: Optional[str]
     #: manager (сотрудник), workflow (сценарий), chatbot (бот или ИИ-ассистент), broadcast (рассылка), api (ваша программа через API или MCP), contact (клиент), system (служебное)
     type: Optional[str]
-    #: Откуда отправлено: external_api, mcp, amocrm и другие интеграции
+    #: Откуда отправлено: external_api, mcp, amocrm и другие интеграции; phone у type=manager: ответ с телефона из приложения WhatsApp Business (номер из приложения), сотрудника у него нет; embed у type=manager: из окна Wazzapo в вашей CRM, кто именно в crm_user
     via: Optional[str]
     #: id сценария у type=workflow
     workflow_id: Optional[str]
@@ -2335,6 +2488,8 @@ __all__ = [
     "ContactCreateIn",
     "ContactListOut",
     "ContactUpdateIn",
+    "ContactUpsertIn",
+    "ContactUpsertOut",
     "ContactV2Out",
     "ConversationContactOut",
     "ConversationItemOut",
@@ -2351,6 +2506,12 @@ __all__ = [
     "DealMoveIn",
     "DealOut",
     "DealUpdateIn",
+    "EmbedCrmUserIn",
+    "EmbedCrmUserListOut",
+    "EmbedCrmUserOut",
+    "EmbedLinkCreateIn",
+    "EmbedLinkOut",
+    "EmbedSeatsOut",
     "ErrorBody",
     "ErrorField",
     "ErrorOut",
@@ -2432,6 +2593,7 @@ __all__ = [
     "WebhookConversationAssigned",
     "WebhookConversationStatusChanged",
     "WebhookCreateIn",
+    "WebhookCrmUser",
     "WebhookDeal",
     "WebhookDealChanged",
     "WebhookDealClosed",

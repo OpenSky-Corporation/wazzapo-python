@@ -228,6 +228,47 @@ if already_processed(delivery_id):  # ваша проверка: таблица,
 
 Для своих тестов подпись ставит `webhooks.sign(body, secret)`, а `webhooks.verify(..., now=...)` проверяет на заданное время.
 
+## Окно чата в CRM
+
+Окно чата Wazzapo открывается в iframe на странице вашей CRM: сотруднику не нужен вход в Wazzapo. Ваш сервер
+получает ссылку по ключу API при каждом открытии страницы и отдаёт в браузер только `url`. Сам ключ API в браузер
+не передавайте.
+
+Что нужно:
+
+- в кабинете, раздел «API», вкладка «Окно в CRM», указаны сайты, где можно открыть окно. Пока список пуст,
+  запрос ссылки вернёт 409 `embed_sites_not_set`;
+- ключ владельца или администратора с полным доступом либо с правом `embed:manage`.
+
+```python
+# Сервер CRM (FastAPI). current_employee: ваша проверка входа, возвращает сотрудника CRM
+@app.get("/crm/wazzapo-link")
+def wazzapo_link(response: Response, employee: Employee = Depends(current_employee)) -> dict[str, str]:
+    link = client.embed.create_link({
+        "crm_user": {"id": str(employee.id), "name": employee.name, "email": employee.email},
+        "view": "global",
+    })
+    response.headers["Cache-Control"] = "no-store"
+    return {"url": link["url"]}
+```
+
+```html
+<iframe id="wazzapo-chat" style="width:100%;height:640px;border:0" allow="clipboard-write"></iframe>
+<script type="module">
+  const { url } = await (await fetch("/crm/wazzapo-link")).json();
+  document.getElementById("wazzapo-chat").src = url;
+</script>
+```
+
+`"view": "global"` показывает все диалоги, `"card"` одного клиента по `client_phone` или `contact_id`. Ссылка работает
+сутки и выдаётся одному сотруднику: не храните её, не пишите в журналы и не передавайте другому. Повтор запроса
+безопасен: придёт новая ссылка (`Idempotency-Key` здесь не действует). С ключом `wz_test_…` проверки те же, но окно
+по такой ссылке не открывается.
+
+Сотрудник CRM, чьей почты нет в команде Wazzapo, занимает место тарифа, пока его не уберут: `client.embed.delete_user("42")`.
+Список сотрудников: `client.embed.list_users_all()`. Свободных мест нет: ошибка 403 `seats_exhausted`. События окна и команды описаны
+в [документации](https://wazzapo.kz/docs#embed).
+
 ## Примеры
 
 Готовые примеры без фреймворков в папке [examples](https://github.com/OpenSky-Corporation/wazzapo-python/tree/main/examples):

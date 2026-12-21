@@ -18,6 +18,8 @@ from .types import (
     ContactCreateIn,
     ContactListOut,
     ContactUpdateIn,
+    ContactUpsertIn,
+    ContactUpsertOut,
     ContactV2Out,
     ConversationItemOut,
     ConversationListOut,
@@ -29,6 +31,10 @@ from .types import (
     DealMoveIn,
     DealOut,
     DealUpdateIn,
+    EmbedCrmUserListOut,
+    EmbedCrmUserOut,
+    EmbedLinkCreateIn,
+    EmbedLinkOut,
     MarkReadIn,
     MediaUploadOut,
     PhoneNumberListOut,
@@ -79,6 +85,8 @@ __all__ = [
     "AsyncConversations",
     "Deals",
     "AsyncDeals",
+    "Embed",
+    "AsyncEmbed",
     "Media",
     "AsyncMedia",
     "Messages",
@@ -183,7 +191,7 @@ class AsyncAccount:
 
 
 class Contacts:
-    """Методы contacts: create, delete, get, list, update."""
+    """Методы contacts: create, delete, get, list, update, upsert."""
 
     def __init__(self, client: "Wazzapo") -> None:
         self._client = client
@@ -415,10 +423,52 @@ class Contacts:
             ),
         )
 
+    def upsert(
+        self,
+        body: ContactUpsertIn,
+        *,
+        idempotency_key: Optional[str] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> ContactUpsertOut:
+        """Создать или изменить контакт по номеру
+
+        Ищет контакт по номеру: нашёл, меняет переданные поля; не нашёл, создаёт. Один запрос вместо двух.
+
+        Удобно для конструкторов связок (Albato, Make, n8n) и выгрузки из своей CRM: не нужно сначала
+        искать контакт через GET /contacts?search=. Пустые строки считаются непереданными полями, поэтому
+        пустое поле формы не сотрёт имя. В ответе created=true, если контакт создан. Удалённый ранее
+        контакт с этим номером восстанавливается. Заголовок Idempotency-Key защищает от двойного создания.
+        Ошибки: 422 invalid_phone, 422 unknown_custom_field, 403 USAGE_LIMIT_EXCEEDED (лимит контактов
+        тарифа при создании).
+
+        POST /api/v2/external/contacts/upsert
+
+        Аргументы:
+            body: тело запроса, словарь ContactUpsertIn (первым аргументом после id или body=)
+            idempotency_key: свой ключ повтора; без него SDK создаст новый на каждый вызов
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "ContactUpsertOut",
+            self._client._request(
+                "POST",
+                "/contacts/upsert",
+                json=body,
+                idempotency_key=idempotency_key,
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
 
 
 class AsyncContacts:
-    """Методы contacts: create, delete, get, list, update."""
+    """Методы contacts: create, delete, get, list, update, upsert."""
 
     def __init__(self, client: "AsyncWazzapo") -> None:
         self._client = client
@@ -650,6 +700,48 @@ class AsyncContacts:
             ),
         )
 
+    async def upsert(
+        self,
+        body: ContactUpsertIn,
+        *,
+        idempotency_key: Optional[str] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> ContactUpsertOut:
+        """Создать или изменить контакт по номеру
+
+        Ищет контакт по номеру: нашёл, меняет переданные поля; не нашёл, создаёт. Один запрос вместо двух.
+
+        Удобно для конструкторов связок (Albato, Make, n8n) и выгрузки из своей CRM: не нужно сначала
+        искать контакт через GET /contacts?search=. Пустые строки считаются непереданными полями, поэтому
+        пустое поле формы не сотрёт имя. В ответе created=true, если контакт создан. Удалённый ранее
+        контакт с этим номером восстанавливается. Заголовок Idempotency-Key защищает от двойного создания.
+        Ошибки: 422 invalid_phone, 422 unknown_custom_field, 403 USAGE_LIMIT_EXCEEDED (лимит контактов
+        тарифа при создании).
+
+        POST /api/v2/external/contacts/upsert
+
+        Аргументы:
+            body: тело запроса, словарь ContactUpsertIn (первым аргументом после id или body=)
+            idempotency_key: свой ключ повтора; без него SDK создаст новый на каждый вызов
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "ContactUpsertOut",
+            await self._client._request(
+                "POST",
+                "/contacts/upsert",
+                json=body,
+                idempotency_key=idempotency_key,
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
 
 
 class Conversations:
@@ -777,7 +869,7 @@ class Conversations:
         self,
         *,
         phone_number_id: Optional[str] = None,
-        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'olx', 'satu', 'email', 'webchat']] = None,
+        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'messenger', 'olx', 'satu', 'email', 'webchat']] = None,
         status: Optional[Literal['open', 'pending', 'snoozed', 'resolved']] = None,
         assignee_user_id: Optional[str] = None,
         unread: Optional[bool] = None,
@@ -802,7 +894,7 @@ class Conversations:
 
         Аргументы:
             phone_number_id: Только диалоги этого номера WhatsApp: phone_number_id из GET /api/v2/external/phone-numbers, например 103799815708451. Если передан, channel не учитывается
-            channel: Только диалоги канала: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+            channel: Только диалоги канала: whatsapp, telegram, instagram, messenger, webchat (чат на сайте), olx, satu, email
             status: Только диалоги в статусе: open (открыт, нужно ответить), pending (ожидает), snoozed (отложен), resolved (решён)
             assignee_user_id: Только диалоги ответственного: id из GET /api/v2/external/team, например 7; none: диалоги без ответственного
             unread: true: есть непрочитанные сообщения клиента, false: всё прочитано
@@ -829,7 +921,7 @@ class Conversations:
         self,
         *,
         phone_number_id: Optional[str] = None,
-        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'olx', 'satu', 'email', 'webchat']] = None,
+        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'messenger', 'olx', 'satu', 'email', 'webchat']] = None,
         status: Optional[Literal['open', 'pending', 'snoozed', 'resolved']] = None,
         assignee_user_id: Optional[str] = None,
         unread: Optional[bool] = None,
@@ -845,7 +937,7 @@ class Conversations:
 
         Аргументы:
             phone_number_id: Только диалоги этого номера WhatsApp: phone_number_id из GET /api/v2/external/phone-numbers, например 103799815708451. Если передан, channel не учитывается
-            channel: Только диалоги канала: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+            channel: Только диалоги канала: whatsapp, telegram, instagram, messenger, webchat (чат на сайте), olx, satu, email
             status: Только диалоги в статусе: open (открыт, нужно ответить), pending (ожидает), snoozed (отложен), resolved (решён)
             assignee_user_id: Только диалоги ответственного: id из GET /api/v2/external/team, например 7; none: диалоги без ответственного
             unread: true: есть непрочитанные сообщения клиента, false: всё прочитано
@@ -1146,7 +1238,7 @@ class AsyncConversations:
         self,
         *,
         phone_number_id: Optional[str] = None,
-        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'olx', 'satu', 'email', 'webchat']] = None,
+        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'messenger', 'olx', 'satu', 'email', 'webchat']] = None,
         status: Optional[Literal['open', 'pending', 'snoozed', 'resolved']] = None,
         assignee_user_id: Optional[str] = None,
         unread: Optional[bool] = None,
@@ -1171,7 +1263,7 @@ class AsyncConversations:
 
         Аргументы:
             phone_number_id: Только диалоги этого номера WhatsApp: phone_number_id из GET /api/v2/external/phone-numbers, например 103799815708451. Если передан, channel не учитывается
-            channel: Только диалоги канала: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+            channel: Только диалоги канала: whatsapp, telegram, instagram, messenger, webchat (чат на сайте), olx, satu, email
             status: Только диалоги в статусе: open (открыт, нужно ответить), pending (ожидает), snoozed (отложен), resolved (решён)
             assignee_user_id: Только диалоги ответственного: id из GET /api/v2/external/team, например 7; none: диалоги без ответственного
             unread: true: есть непрочитанные сообщения клиента, false: всё прочитано
@@ -1198,7 +1290,7 @@ class AsyncConversations:
         self,
         *,
         phone_number_id: Optional[str] = None,
-        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'olx', 'satu', 'email', 'webchat']] = None,
+        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'messenger', 'olx', 'satu', 'email', 'webchat']] = None,
         status: Optional[Literal['open', 'pending', 'snoozed', 'resolved']] = None,
         assignee_user_id: Optional[str] = None,
         unread: Optional[bool] = None,
@@ -1214,7 +1306,7 @@ class AsyncConversations:
 
         Аргументы:
             phone_number_id: Только диалоги этого номера WhatsApp: phone_number_id из GET /api/v2/external/phone-numbers, например 103799815708451. Если передан, channel не учитывается
-            channel: Только диалоги канала: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+            channel: Только диалоги канала: whatsapp, telegram, instagram, messenger, webchat (чат на сайте), olx, satu, email
             status: Только диалоги в статусе: open (открыт, нужно ответить), pending (ожидает), snoozed (отложен), resolved (решён)
             assignee_user_id: Только диалоги ответственного: id из GET /api/v2/external/team, например 7; none: диалоги без ответственного
             unread: true: есть непрочитанные сообщения клиента, false: всё прочитано
@@ -1932,6 +2024,304 @@ class AsyncDeals:
 
 
 
+class Embed:
+    """Методы embed: create_link, delete_user, list_users."""
+
+    def __init__(self, client: "Wazzapo") -> None:
+        self._client = client
+
+    def create_link(
+        self,
+        body: EmbedLinkCreateIn,
+        *,
+        idempotency_key: Optional[str] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> EmbedLinkOut:
+        """Ссылка на окно чата для сотрудника CRM
+
+        Ссылка на окно чата Wazzapo для одного сотрудника вашей CRM: откройте её в iframe на странице CRM.
+
+        Окно показывает диалоги, переписку, отправку текста, файлов и шаблонов и работает без входа в Wazzapo.
+        view=global: все диалоги, как раздел «Чат». view=card: один клиент по client_phone или contact_id.
+        Ссылка работает сутки (expires_at): запрашивайте новую при каждом открытии страницы. Каждому сотруднику
+        своя ссылка. Сотрудник без учётной записи в команде занимает место тарифа, пока его не уберут через
+        DELETE /embed/users/{crm_user_id}. Окно открывается только на сайтах из кабинета: «API» → «Окно в CRM».
+        Отправлять из окна можно при оплаченном тарифе, смотреть переписку на любом.
+        Повтор запроса безопасен: выдаст новую ссылку, место тот же сотрудник второй раз не занимает. Idempotency-Key
+        здесь не действует: сохранённый ответ держал бы секрет ссылки, а мы храним только его хеш.
+        Ошибки: 409 embed_sites_not_set, 403 seats_exhausted (занято и лимит в error.details), 404
+        phone_number_not_found, 404 contact_not_found, 422 invalid_phone, 403 FORBIDDEN ключ без права управлять командой.
+
+        POST /api/v2/external/embed/links
+
+        Аргументы:
+            body: тело запроса, словарь EmbedLinkCreateIn (первым аргументом после id или body=)
+            idempotency_key: свой ключ повтора; без него SDK создаст новый на каждый вызов
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "EmbedLinkOut",
+            self._client._request(
+                "POST",
+                "/embed/links",
+                json=body,
+                idempotency_key=idempotency_key,
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
+    def delete_user(
+        self,
+        crm_user_id: str,
+        *,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> None:
+        """Убрать сотрудника CRM
+
+        Сотрудник CRM больше не открывает окно: его ссылки перестают работать, место тарифа освобождается.
+
+        Новая ссылка через POST /embed/links вернёт доступ и снова займёт место, если оно есть.
+        Ошибки: 404 crm_user_not_found, 403 FORBIDDEN ключ без права управлять командой.
+
+        DELETE /api/v2/external/embed/users/{crm_user_id}
+
+        Аргументы:
+            crm_user_id: id сотрудника в вашей CRM: crm_user.id из POST /embed/links или id из GET /embed/users, например 42
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        self._client._request(
+            "DELETE",
+            f"/embed/users/{_quote(crm_user_id)}",
+            timeout=timeout,
+            headers=headers,
+            max_retries=max_retries,
+        )
+        return None
+
+    def list_users(
+        self,
+        *,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> EmbedCrmUserListOut:
+        """Сотрудники CRM с доступом к окну
+
+        Сотрудники CRM, которым выдавали ссылку и которых не убрали, по имени.
+
+        takes_seat=true: сотрудник занимает место тарифа. last_seen_at: когда он последний раз открывал окно.
+        Ошибки: 403 FORBIDDEN ключ без права управлять командой.
+
+        GET /api/v2/external/embed/users
+
+        Аргументы:
+            limit: Сколько записей на странице, от 1 до 200
+            cursor: next_cursor из прошлого ответа; без него первая страница
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "EmbedCrmUserListOut",
+            self._client._request(
+                "GET",
+                "/embed/users",
+                params={"limit": limit, "cursor": cursor},
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
+    def list_users_all(
+        self,
+        *,
+        limit: Optional[int] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> Iterator[EmbedCrmUserOut]:
+        """Сотрудники CRM с доступом к окну: все страницы подряд.
+
+        Обходит страницы сам, по одной за раз; элементы отдаёт по одному
+
+        Аргументы:
+            limit: Сколько записей на странице, от 1 до 200
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return self._client._paginate(
+            "/embed/users",
+            params={"limit": limit},
+            timeout=timeout,
+            headers=headers,
+            max_retries=max_retries,
+        )
+
+
+
+class AsyncEmbed:
+    """Методы embed: create_link, delete_user, list_users."""
+
+    def __init__(self, client: "AsyncWazzapo") -> None:
+        self._client = client
+
+    async def create_link(
+        self,
+        body: EmbedLinkCreateIn,
+        *,
+        idempotency_key: Optional[str] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> EmbedLinkOut:
+        """Ссылка на окно чата для сотрудника CRM
+
+        Ссылка на окно чата Wazzapo для одного сотрудника вашей CRM: откройте её в iframe на странице CRM.
+
+        Окно показывает диалоги, переписку, отправку текста, файлов и шаблонов и работает без входа в Wazzapo.
+        view=global: все диалоги, как раздел «Чат». view=card: один клиент по client_phone или contact_id.
+        Ссылка работает сутки (expires_at): запрашивайте новую при каждом открытии страницы. Каждому сотруднику
+        своя ссылка. Сотрудник без учётной записи в команде занимает место тарифа, пока его не уберут через
+        DELETE /embed/users/{crm_user_id}. Окно открывается только на сайтах из кабинета: «API» → «Окно в CRM».
+        Отправлять из окна можно при оплаченном тарифе, смотреть переписку на любом.
+        Повтор запроса безопасен: выдаст новую ссылку, место тот же сотрудник второй раз не занимает. Idempotency-Key
+        здесь не действует: сохранённый ответ держал бы секрет ссылки, а мы храним только его хеш.
+        Ошибки: 409 embed_sites_not_set, 403 seats_exhausted (занято и лимит в error.details), 404
+        phone_number_not_found, 404 contact_not_found, 422 invalid_phone, 403 FORBIDDEN ключ без права управлять командой.
+
+        POST /api/v2/external/embed/links
+
+        Аргументы:
+            body: тело запроса, словарь EmbedLinkCreateIn (первым аргументом после id или body=)
+            idempotency_key: свой ключ повтора; без него SDK создаст новый на каждый вызов
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "EmbedLinkOut",
+            await self._client._request(
+                "POST",
+                "/embed/links",
+                json=body,
+                idempotency_key=idempotency_key,
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
+    async def delete_user(
+        self,
+        crm_user_id: str,
+        *,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> None:
+        """Убрать сотрудника CRM
+
+        Сотрудник CRM больше не открывает окно: его ссылки перестают работать, место тарифа освобождается.
+
+        Новая ссылка через POST /embed/links вернёт доступ и снова займёт место, если оно есть.
+        Ошибки: 404 crm_user_not_found, 403 FORBIDDEN ключ без права управлять командой.
+
+        DELETE /api/v2/external/embed/users/{crm_user_id}
+
+        Аргументы:
+            crm_user_id: id сотрудника в вашей CRM: crm_user.id из POST /embed/links или id из GET /embed/users, например 42
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        await self._client._request(
+            "DELETE",
+            f"/embed/users/{_quote(crm_user_id)}",
+            timeout=timeout,
+            headers=headers,
+            max_retries=max_retries,
+        )
+        return None
+
+    async def list_users(
+        self,
+        *,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> EmbedCrmUserListOut:
+        """Сотрудники CRM с доступом к окну
+
+        Сотрудники CRM, которым выдавали ссылку и которых не убрали, по имени.
+
+        takes_seat=true: сотрудник занимает место тарифа. last_seen_at: когда он последний раз открывал окно.
+        Ошибки: 403 FORBIDDEN ключ без права управлять командой.
+
+        GET /api/v2/external/embed/users
+
+        Аргументы:
+            limit: Сколько записей на странице, от 1 до 200
+            cursor: next_cursor из прошлого ответа; без него первая страница
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "EmbedCrmUserListOut",
+            await self._client._request(
+                "GET",
+                "/embed/users",
+                params={"limit": limit, "cursor": cursor},
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
+    def list_users_all(
+        self,
+        *,
+        limit: Optional[int] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> AsyncIterator[EmbedCrmUserOut]:
+        """Сотрудники CRM с доступом к окну: все страницы подряд.
+
+        Обходит страницы сам, по одной за раз; элементы отдаёт по одному
+
+        Аргументы:
+            limit: Сколько записей на странице, от 1 до 200
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return self._client._apaginate(
+            "/embed/users",
+            params={"limit": limit},
+            timeout=timeout,
+            headers=headers,
+            max_retries=max_retries,
+        )
+
+
+
 class Media:
     """Методы media: download, upload."""
 
@@ -2127,10 +2517,102 @@ class AsyncMedia:
 
 
 class Messages:
-    """Методы messages: mark_read, react, send."""
+    """Методы messages: list, mark_read, react, send."""
 
     def __init__(self, client: "Wazzapo") -> None:
         self._client = client
+
+    def list(
+        self,
+        *,
+        phone_number_id: Optional[str] = None,
+        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'messenger', 'olx', 'satu', 'email', 'webchat']] = None,
+        direction: Optional[Literal['in', 'out']] = None,
+        since: Optional[str] = None,
+        until: Optional[str] = None,
+        include_notes: Optional[bool] = None,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> ConversationMessageListOut:
+        """Вся переписка аккаунта
+
+        Все сообщения аккаунта из всех диалогов и каналов, от старых к новым: сообщения клиентов, ответы менеджеров из кабинета, сценарии, боты, рассылки, ваша программа через API и ответы с телефона. Подходит, чтобы выгрузить всю историю переписки в свою систему и потом забирать только новое.
+
+        **Кто написал** в `sender.type`: `contact` (клиент), `manager` (сотрудник), `workflow` (сценарий), `chatbot` (бот или ИИ-ассистент), `broadcast` (рассылка), `api` (API или MCP), `system`. Ответ с телефона из приложения WhatsApp Business (номер из приложения) приходит как `manager` с `via: "phone"` и `id: null`: сотрудника у него нет. Старая переписка, загруженная при подключении номера, с `via: "history_import"`.
+
+        **Выгрузка всей истории.** Первый запрос без `cursor` (можно с `since` и `until`), дальше повторяйте с `cursor=next_cursor`, пока `has_more` не станет false. **Только новые.** Запомните `timestamp` последнего сообщения и в следующий раз передайте его в `since`. Сразу узнавать о новых удобнее вебхуками `message.incoming`, `message.outgoing` и `message.status`.
+
+        Фильтры складываются: `phone_number_id` (один номер WhatsApp) или `channel`, `direction`, период. Заметки сотрудников (клиент их не видит) только с `include_notes=true`. Ключ сотрудника видит сообщения тех диалогов, что видит в чате. Метод работает на всех тарифах, в пробном периоде и без оплаты.
+
+        Ошибки: 404 `phone_number_not_found` (чужой или неверный phone_number_id), 422 `VALIDATION_ERROR` (неверный cursor). Право ключа: `messages:read`.
+
+        GET /api/v2/external/messages
+
+        Аргументы:
+            phone_number_id: Только сообщения этого номера WhatsApp: phone_number_id из GET /api/v2/external/phone-numbers, например 103799815708451. Если передан, channel не учитывается
+            channel: Только сообщения канала: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+            direction: in: только от клиентов, out: только ваши (менеджеры, телефон, сценарии, боты, рассылки, API)
+            since: Сообщения после этого момента, ISO 8601, например 2026-10-01T00:00:00Z: timestamp последнего сообщения прошлой выгрузки
+            until: Сообщения до этого момента (не включая), ISO 8601, например 2026-11-01T00:00:00Z
+            include_notes: true: добавить заметки сотрудников (is_note: true), клиент их не видит
+            limit: Сообщений на странице, от 1 до 200
+            cursor: next_cursor из прошлого ответа; без него первая страница
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "ConversationMessageListOut",
+            self._client._request(
+                "GET",
+                "/messages",
+                params={"phone_number_id": phone_number_id, "channel": channel, "direction": direction, "since": since, "until": until, "include_notes": include_notes, "limit": limit, "cursor": cursor},
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
+    def list_all(
+        self,
+        *,
+        phone_number_id: Optional[str] = None,
+        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'messenger', 'olx', 'satu', 'email', 'webchat']] = None,
+        direction: Optional[Literal['in', 'out']] = None,
+        since: Optional[str] = None,
+        until: Optional[str] = None,
+        include_notes: Optional[bool] = None,
+        limit: Optional[int] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> Iterator[ConversationMessageOut]:
+        """Вся переписка аккаунта: все страницы подряд.
+
+        Обходит страницы сам, по одной за раз; элементы отдаёт по одному
+
+        Аргументы:
+            phone_number_id: Только сообщения этого номера WhatsApp: phone_number_id из GET /api/v2/external/phone-numbers, например 103799815708451. Если передан, channel не учитывается
+            channel: Только сообщения канала: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+            direction: in: только от клиентов, out: только ваши (менеджеры, телефон, сценарии, боты, рассылки, API)
+            since: Сообщения после этого момента, ISO 8601, например 2026-10-01T00:00:00Z: timestamp последнего сообщения прошлой выгрузки
+            until: Сообщения до этого момента (не включая), ISO 8601, например 2026-11-01T00:00:00Z
+            include_notes: true: добавить заметки сотрудников (is_note: true), клиент их не видит
+            limit: Сообщений на странице, от 1 до 200
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return self._client._paginate(
+            "/messages",
+            params={"phone_number_id": phone_number_id, "channel": channel, "direction": direction, "since": since, "until": until, "include_notes": include_notes, "limit": limit},
+            timeout=timeout,
+            headers=headers,
+            max_retries=max_retries,
+        )
 
     def mark_read(
         self,
@@ -2265,10 +2747,102 @@ class Messages:
 
 
 class AsyncMessages:
-    """Методы messages: mark_read, react, send."""
+    """Методы messages: list, mark_read, react, send."""
 
     def __init__(self, client: "AsyncWazzapo") -> None:
         self._client = client
+
+    async def list(
+        self,
+        *,
+        phone_number_id: Optional[str] = None,
+        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'messenger', 'olx', 'satu', 'email', 'webchat']] = None,
+        direction: Optional[Literal['in', 'out']] = None,
+        since: Optional[str] = None,
+        until: Optional[str] = None,
+        include_notes: Optional[bool] = None,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> ConversationMessageListOut:
+        """Вся переписка аккаунта
+
+        Все сообщения аккаунта из всех диалогов и каналов, от старых к новым: сообщения клиентов, ответы менеджеров из кабинета, сценарии, боты, рассылки, ваша программа через API и ответы с телефона. Подходит, чтобы выгрузить всю историю переписки в свою систему и потом забирать только новое.
+
+        **Кто написал** в `sender.type`: `contact` (клиент), `manager` (сотрудник), `workflow` (сценарий), `chatbot` (бот или ИИ-ассистент), `broadcast` (рассылка), `api` (API или MCP), `system`. Ответ с телефона из приложения WhatsApp Business (номер из приложения) приходит как `manager` с `via: "phone"` и `id: null`: сотрудника у него нет. Старая переписка, загруженная при подключении номера, с `via: "history_import"`.
+
+        **Выгрузка всей истории.** Первый запрос без `cursor` (можно с `since` и `until`), дальше повторяйте с `cursor=next_cursor`, пока `has_more` не станет false. **Только новые.** Запомните `timestamp` последнего сообщения и в следующий раз передайте его в `since`. Сразу узнавать о новых удобнее вебхуками `message.incoming`, `message.outgoing` и `message.status`.
+
+        Фильтры складываются: `phone_number_id` (один номер WhatsApp) или `channel`, `direction`, период. Заметки сотрудников (клиент их не видит) только с `include_notes=true`. Ключ сотрудника видит сообщения тех диалогов, что видит в чате. Метод работает на всех тарифах, в пробном периоде и без оплаты.
+
+        Ошибки: 404 `phone_number_not_found` (чужой или неверный phone_number_id), 422 `VALIDATION_ERROR` (неверный cursor). Право ключа: `messages:read`.
+
+        GET /api/v2/external/messages
+
+        Аргументы:
+            phone_number_id: Только сообщения этого номера WhatsApp: phone_number_id из GET /api/v2/external/phone-numbers, например 103799815708451. Если передан, channel не учитывается
+            channel: Только сообщения канала: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+            direction: in: только от клиентов, out: только ваши (менеджеры, телефон, сценарии, боты, рассылки, API)
+            since: Сообщения после этого момента, ISO 8601, например 2026-10-01T00:00:00Z: timestamp последнего сообщения прошлой выгрузки
+            until: Сообщения до этого момента (не включая), ISO 8601, например 2026-11-01T00:00:00Z
+            include_notes: true: добавить заметки сотрудников (is_note: true), клиент их не видит
+            limit: Сообщений на странице, от 1 до 200
+            cursor: next_cursor из прошлого ответа; без него первая страница
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "ConversationMessageListOut",
+            await self._client._request(
+                "GET",
+                "/messages",
+                params={"phone_number_id": phone_number_id, "channel": channel, "direction": direction, "since": since, "until": until, "include_notes": include_notes, "limit": limit, "cursor": cursor},
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
+    def list_all(
+        self,
+        *,
+        phone_number_id: Optional[str] = None,
+        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'messenger', 'olx', 'satu', 'email', 'webchat']] = None,
+        direction: Optional[Literal['in', 'out']] = None,
+        since: Optional[str] = None,
+        until: Optional[str] = None,
+        include_notes: Optional[bool] = None,
+        limit: Optional[int] = None,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> AsyncIterator[ConversationMessageOut]:
+        """Вся переписка аккаунта: все страницы подряд.
+
+        Обходит страницы сам, по одной за раз; элементы отдаёт по одному
+
+        Аргументы:
+            phone_number_id: Только сообщения этого номера WhatsApp: phone_number_id из GET /api/v2/external/phone-numbers, например 103799815708451. Если передан, channel не учитывается
+            channel: Только сообщения канала: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+            direction: in: только от клиентов, out: только ваши (менеджеры, телефон, сценарии, боты, рассылки, API)
+            since: Сообщения после этого момента, ISO 8601, например 2026-10-01T00:00:00Z: timestamp последнего сообщения прошлой выгрузки
+            until: Сообщения до этого момента (не включая), ISO 8601, например 2026-11-01T00:00:00Z
+            include_notes: true: добавить заметки сотрудников (is_note: true), клиент их не видит
+            limit: Сообщений на странице, от 1 до 200
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return self._client._apaginate(
+            "/messages",
+            params={"phone_number_id": phone_number_id, "channel": channel, "direction": direction, "since": since, "until": until, "include_notes": include_notes, "limit": limit},
+            timeout=timeout,
+            headers=headers,
+            max_retries=max_retries,
+        )
 
     async def mark_read(
         self,
@@ -2552,7 +3126,7 @@ class PhoneNumbers:
     def list(
         self,
         *,
-        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'olx', 'satu', 'email', 'webchat']] = None,
+        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'messenger', 'olx', 'satu', 'email', 'webchat']] = None,
         timeout: Optional[float] = None,
         headers: Optional[Dict[str, str]] = None,
         max_retries: Optional[int] = None,
@@ -2569,7 +3143,7 @@ class PhoneNumbers:
         GET /api/v2/external/phone-numbers
 
         Аргументы:
-            channel: Только этот канал: whatsapp, telegram, instagram, olx, satu, email, webchat. Для отправки сообщений и шаблонов нужен whatsapp
+            channel: Только этот канал: whatsapp, telegram, instagram, messenger, olx, satu, email, webchat. Для отправки сообщений и шаблонов нужен whatsapp
             timeout: таймаут этого запроса в секундах
             headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
             max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
@@ -2776,7 +3350,7 @@ class AsyncPhoneNumbers:
     async def list(
         self,
         *,
-        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'olx', 'satu', 'email', 'webchat']] = None,
+        channel: Optional[Literal['whatsapp', 'telegram', 'instagram', 'messenger', 'olx', 'satu', 'email', 'webchat']] = None,
         timeout: Optional[float] = None,
         headers: Optional[Dict[str, str]] = None,
         max_retries: Optional[int] = None,
@@ -2793,7 +3367,7 @@ class AsyncPhoneNumbers:
         GET /api/v2/external/phone-numbers
 
         Аргументы:
-            channel: Только этот канал: whatsapp, telegram, instagram, olx, satu, email, webchat. Для отправки сообщений и шаблонов нужен whatsapp
+            channel: Только этот канал: whatsapp, telegram, instagram, messenger, olx, satu, email, webchat. Для отправки сообщений и шаблонов нужен whatsapp
             timeout: таймаут этого запроса в секундах
             headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
             max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
@@ -5091,6 +5665,7 @@ RESOURCES = {
     "contacts": (Contacts, AsyncContacts),
     "conversations": (Conversations, AsyncConversations),
     "deals": (Deals, AsyncDeals),
+    "embed": (Embed, AsyncEmbed),
     "media": (Media, AsyncMedia),
     "messages": (Messages, AsyncMessages),
     "phone_numbers": (PhoneNumbers, AsyncPhoneNumbers),

@@ -58,6 +58,16 @@ def test_send_builds_request() -> None:
     assert len(req.headers["Idempotency-Key"]) == 32
 
 
+def test_embed_create_link() -> None:
+    url = "https://wazzapo.kz/embed/chat/Xq3vN0aB7kLm2pQe#secret"
+    seen, handler = recorder([httpx.Response(201, json={"url": url, "link_id": "Xq3vN0aB7kLm2pQe", "view": "card"})])
+    body = {"crm_user": {"id": "42", "name": "Айгерим"}, "view": "card", "client_phone": "77071234567"}
+    link = client(handler).embed.create_link(body)
+    assert link["url"] == url
+    assert seen[0].method == "POST" and str(seen[0].url) == "https://wazzapo.kz/api/v2/external/embed/links"
+    assert json.loads(seen[0].content) == body
+
+
 def test_query_drops_none_and_formats_bool_and_quotes_path() -> None:
     seen, handler = recorder([httpx.Response(200, json={"data": [], "next_cursor": None, "has_more": False})])
     client(handler).conversations.list(unread=True, status=None, limit=10)
