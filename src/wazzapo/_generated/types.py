@@ -570,6 +570,12 @@ class DealUpdateIn(TypedDict, total=False):
     title: Optional[str]
 
 
+class EditConversationMessageIn(TypedDict):
+    """Тело PATCH /conversations/{conversation_id}/messages/{message_id}."""
+    #: Новый текст сообщения, до 4096 символов
+    text: str
+
+
 class _EmbedCrmUserInRequired(TypedDict):
     #: id сотрудника в вашей CRM, например 42: латиница, цифры и знаки _ . : @ + -, до 128 символов. Один id это один сотрудник: по нему считается место тарифа и подписываются его сообщения
     id: str
@@ -2521,6 +2527,7 @@ __all__ = [
     "DealMoveIn",
     "DealOut",
     "DealUpdateIn",
+    "EditConversationMessageIn",
     "EmbedCrmUserIn",
     "EmbedCrmUserListOut",
     "EmbedCrmUserOut",

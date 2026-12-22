@@ -31,6 +31,7 @@ from .types import (
     DealMoveIn,
     DealOut,
     DealUpdateIn,
+    EditConversationMessageIn,
     EmbedCrmUserListOut,
     EmbedCrmUserOut,
     EmbedLinkCreateIn,
@@ -746,7 +747,7 @@ class AsyncContacts:
 
 
 class Conversations:
-    """Методы conversations: add_note, assign, get, list, list_messages, send_message, set_labels, set_status."""
+    """Методы conversations: add_note, assign, delete_message, get, list, list_messages, send_message, set_labels, set_status, update_message."""
 
     def __init__(self, client: "Wazzapo") -> None:
         self._client = client
@@ -832,6 +833,41 @@ class Conversations:
                 max_retries=max_retries,
             ),
         )
+
+    def delete_message(
+        self,
+        conversation_id: str,
+        message_id: str,
+        *,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> None:
+        """Удалить отправленное сообщение
+
+        Удаляет своё отправленное сообщение у клиента и в «Чатах» (там остаётся пометка «Сообщение удалено»). `message_id` как в PATCH. Удалять можно только исходящее сообщение, не заметку. Ответ 204 без тела.
+
+        У клиента сообщение меняется в Telegram (бот и личный аккаунт) и в чате на сайте. WhatsApp, Instagram, Messenger, OLX, Satu и почта отправленное не меняют: там запрос вернёт 501 `not_supported`, а в «Чатах» сотрудник по-прежнему может поправить сообщение только у себя.
+
+        Ошибки: 403 `FORBIDDEN`, 404 `conversation_not_found`, 404 `message_not_found`, 409 `not_editable`, 501 `not_supported`, 502 `provider_error` (Telegram отказал: бот удаляет только сообщения моложе 48 часов). Право ключа: `messages:send`.
+
+        DELETE /api/v2/external/conversations/{conversation_id}/messages/{message_id}
+
+        Аргументы:
+            conversation_id: id диалога: поле id из GET /api/v2/external/conversations или conversation_id из вебхука message.incoming, например 6a7d5d3712f8e1a5c19f40c4
+            message_id: id сообщения: поле id из ответа на отправку, из переписки или из вебхука message.outgoing, например tg812345678_1042
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        self._client._request(
+            "DELETE",
+            f"/conversations/{_quote(conversation_id)}/messages/{_quote(message_id)}",
+            timeout=timeout,
+            headers=headers,
+            max_retries=max_retries,
+        )
+        return None
 
     def get(
         self,
@@ -1159,10 +1195,50 @@ class Conversations:
             ),
         )
 
+    def update_message(
+        self,
+        conversation_id: str,
+        message_id: str,
+        body: EditConversationMessageIn,
+        *,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> ConversationMessageOut:
+        """Изменить отправленное сообщение
+
+        Меняет текст своего отправленного сообщения у клиента и в «Чатах»: `message_id` это поле `id` из ответа POST /conversations/{conversation_id}/messages, из переписки или из вебхука `message.outgoing`. Менять можно только исходящий текст, не файл и не заметку.
+
+        У клиента сообщение меняется в Telegram (бот и личный аккаунт) и в чате на сайте. WhatsApp, Instagram, Messenger, OLX, Satu и почта отправленное не меняют: там запрос вернёт 501 `not_supported`, а в «Чатах» сотрудник по-прежнему может поправить сообщение только у себя.
+
+        Ошибки: 403 `FORBIDDEN`, 404 `conversation_not_found`, 404 `message_not_found`, 409 `not_editable` (входящее, файл, заметка или уже удалено), 422 `VALIDATION_ERROR`, 501 `not_supported`, 502 `provider_error` (Telegram отказал, например сообщение старше 48 часов). Право ключа: `messages:send`.
+
+        PATCH /api/v2/external/conversations/{conversation_id}/messages/{message_id}
+
+        Аргументы:
+            conversation_id: id диалога: поле id из GET /api/v2/external/conversations или conversation_id из вебхука message.incoming, например 6a7d5d3712f8e1a5c19f40c4
+            message_id: id сообщения: поле id из ответа на отправку, из переписки или из вебхука message.outgoing, например tg812345678_1042
+            body: тело запроса, словарь EditConversationMessageIn (первым аргументом после id или body=)
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "ConversationMessageOut",
+            self._client._request(
+                "PATCH",
+                f"/conversations/{_quote(conversation_id)}/messages/{_quote(message_id)}",
+                json=body,
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
 
 
 class AsyncConversations:
-    """Методы conversations: add_note, assign, get, list, list_messages, send_message, set_labels, set_status."""
+    """Методы conversations: add_note, assign, delete_message, get, list, list_messages, send_message, set_labels, set_status, update_message."""
 
     def __init__(self, client: "AsyncWazzapo") -> None:
         self._client = client
@@ -1248,6 +1324,41 @@ class AsyncConversations:
                 max_retries=max_retries,
             ),
         )
+
+    async def delete_message(
+        self,
+        conversation_id: str,
+        message_id: str,
+        *,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> None:
+        """Удалить отправленное сообщение
+
+        Удаляет своё отправленное сообщение у клиента и в «Чатах» (там остаётся пометка «Сообщение удалено»). `message_id` как в PATCH. Удалять можно только исходящее сообщение, не заметку. Ответ 204 без тела.
+
+        У клиента сообщение меняется в Telegram (бот и личный аккаунт) и в чате на сайте. WhatsApp, Instagram, Messenger, OLX, Satu и почта отправленное не меняют: там запрос вернёт 501 `not_supported`, а в «Чатах» сотрудник по-прежнему может поправить сообщение только у себя.
+
+        Ошибки: 403 `FORBIDDEN`, 404 `conversation_not_found`, 404 `message_not_found`, 409 `not_editable`, 501 `not_supported`, 502 `provider_error` (Telegram отказал: бот удаляет только сообщения моложе 48 часов). Право ключа: `messages:send`.
+
+        DELETE /api/v2/external/conversations/{conversation_id}/messages/{message_id}
+
+        Аргументы:
+            conversation_id: id диалога: поле id из GET /api/v2/external/conversations или conversation_id из вебхука message.incoming, например 6a7d5d3712f8e1a5c19f40c4
+            message_id: id сообщения: поле id из ответа на отправку, из переписки или из вебхука message.outgoing, например tg812345678_1042
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        await self._client._request(
+            "DELETE",
+            f"/conversations/{_quote(conversation_id)}/messages/{_quote(message_id)}",
+            timeout=timeout,
+            headers=headers,
+            max_retries=max_retries,
+        )
+        return None
 
     async def get(
         self,
@@ -1569,6 +1680,46 @@ class AsyncConversations:
                 f"/conversations/{_quote(conversation_id)}/status",
                 json=body,
                 idempotency_key=idempotency_key,
+                timeout=timeout,
+                headers=headers,
+                max_retries=max_retries,
+            ),
+        )
+
+    async def update_message(
+        self,
+        conversation_id: str,
+        message_id: str,
+        body: EditConversationMessageIn,
+        *,
+        timeout: Optional[float] = None,
+        headers: Optional[Dict[str, str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> ConversationMessageOut:
+        """Изменить отправленное сообщение
+
+        Меняет текст своего отправленного сообщения у клиента и в «Чатах»: `message_id` это поле `id` из ответа POST /conversations/{conversation_id}/messages, из переписки или из вебхука `message.outgoing`. Менять можно только исходящий текст, не файл и не заметку.
+
+        У клиента сообщение меняется в Telegram (бот и личный аккаунт) и в чате на сайте. WhatsApp, Instagram, Messenger, OLX, Satu и почта отправленное не меняют: там запрос вернёт 501 `not_supported`, а в «Чатах» сотрудник по-прежнему может поправить сообщение только у себя.
+
+        Ошибки: 403 `FORBIDDEN`, 404 `conversation_not_found`, 404 `message_not_found`, 409 `not_editable` (входящее, файл, заметка или уже удалено), 422 `VALIDATION_ERROR`, 501 `not_supported`, 502 `provider_error` (Telegram отказал, например сообщение старше 48 часов). Право ключа: `messages:send`.
+
+        PATCH /api/v2/external/conversations/{conversation_id}/messages/{message_id}
+
+        Аргументы:
+            conversation_id: id диалога: поле id из GET /api/v2/external/conversations или conversation_id из вебхука message.incoming, например 6a7d5d3712f8e1a5c19f40c4
+            message_id: id сообщения: поле id из ответа на отправку, из переписки или из вебхука message.outgoing, например tg812345678_1042
+            body: тело запроса, словарь EditConversationMessageIn (первым аргументом после id или body=)
+            timeout: таймаут этого запроса в секундах
+            headers: свои заголовки этого запроса (X-Request-Id и т.п.); X-API-Key и Idempotency-Key не заменяют
+            max_retries: сколько раз повторить этот запрос на 429, 5xx и сбоях сети (по умолчанию как у клиента)
+        """
+        return cast(
+            "ConversationMessageOut",
+            await self._client._request(
+                "PATCH",
+                f"/conversations/{_quote(conversation_id)}/messages/{_quote(message_id)}",
+                json=body,
                 timeout=timeout,
                 headers=headers,
                 max_retries=max_retries,

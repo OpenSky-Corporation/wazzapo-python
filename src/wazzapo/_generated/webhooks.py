@@ -148,7 +148,7 @@ class MessageOutgoingEvent(TypedDict):
 
 
 class MessageStatusEvent(TypedDict):
-    """message.status: Изменение статуса исходящего сообщения (отправлено, доставлено, прочитано, ошибка)"""
+    """message.status: Изменение статуса исходящего сообщения (отправлено, доставлено, прочитано, ошибка): WhatsApp, а доставлено и прочитано ещё Instagram и Messenger (у них phone_number_id пустой)"""
     #: Данные события
     data: WebhookMessageStatus
     #: Имя события
