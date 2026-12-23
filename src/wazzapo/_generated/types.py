@@ -239,7 +239,7 @@ class _ContactUpsertOutRequired(TypedDict):
     created: bool
     #: id контакта в Wazzapo, например 6712f0c4a1b2c3d4e5f60718: для GET, PATCH и DELETE /contacts/{contact_id}
     id: str
-    #: Как контакт появился: manual (добавили в кабинете), whatsapp (сам написал в мессенджер), import (загрузили из файла), api (создан через API), email (пришло письмо)
+    #: Как контакт появился: manual (добавили в кабинете), whatsapp (сам написал в мессенджер), import (загрузили из файла), api (создан через API), email (пришло письмо), storefront (оформил заказ на витрине)
     source: str
 
 
@@ -268,7 +268,7 @@ class ContactUpsertOut(_ContactUpsertOutRequired, total=False):
 class _ContactV2OutRequired(TypedDict):
     #: id контакта в Wazzapo, например 6712f0c4a1b2c3d4e5f60718: для GET, PATCH и DELETE /contacts/{contact_id}
     id: str
-    #: Как контакт появился: manual (добавили в кабинете), whatsapp (сам написал в мессенджер), import (загрузили из файла), api (создан через API), email (пришло письмо)
+    #: Как контакт появился: manual (добавили в кабинете), whatsapp (сам написал в мессенджер), import (загрузили из файла), api (создан через API), email (пришло письмо), storefront (оформил заказ на витрине)
     source: str
 
 
@@ -396,14 +396,20 @@ class ConversationMessageOut(_ConversationMessageOutRequired, total=False):
     """Сообщение диалога или заметка сотрудника."""
     #: id диалога из GET /api/v2/external/conversations
     conversation_id: Optional[str]
+    #: Когда изменили, UTC в формате ISO 8601, например 2026-10-18T09:15:00Z; null, если не меняли
+    edited_at: Optional[str]
     #: Только у входящего: клиент нажал кнопку или выбрал пункт списка, как message.interactive в вебхуке message.incoming. Кнопка сообщения type=interactive: type=button_reply и id = reply.id; быстрая кнопка шаблона: type=button, id и payload = payload кнопки. У остальных сообщений null
     interactive: Optional[InteractiveResponseOut]
     #: true: сообщение удалено, text и media_url пустые
     is_deleted: bool
+    #: true: сообщение изменили после отправки, text уже новый
+    is_edited: bool
     #: true: заметка сотрудника, клиент её не видит
     is_note: bool
     #: Ссылка на файл (картинка, документ, голосовое); null у текста
     media_url: Optional[str]
+    #: Ответ цитатой: на какое сообщение; иначе null. То же поле в вебхуке message.incoming
+    reply_to: Optional[MessageReplyToOut]
     #: Доставка исходящего: pending (в очереди), sent (отправлено), delivered (доставлено), read (прочитано), failed (ошибка). Изменения приходят вебхуком message.status
     status: Optional[str]
     #: Шаблон WhatsApp, если сообщение шаблонное; иначе null
@@ -871,6 +877,22 @@ class MediaUploadOut(TypedDict):
 class MessageContext(TypedDict):
     #: wamid сообщения, на которое отвечаете: из вебхука message.incoming или GET /api/v2/external/conversations/{id}/messages, например wamid.HBgLNzcwNzEyMzQ1Njc...
     message_id: str
+
+
+class _MessageReplyToOutRequired(TypedDict):
+    #: id сообщения, на которое ответили цитатой: как id в этом списке
+    id: str
+
+
+class MessageReplyToOut(_MessageReplyToOutRequired, total=False):
+    #: in: исходное писал клиент, out: ваше; null, если его у нас нет
+    direction: Optional[Literal['in', 'out']]
+    #: Ссылка на файл исходного; null у текста
+    media_url: Optional[str]
+    #: Текст или подпись исходного; null, если его у нас нет или оно удалено
+    text: Optional[str]
+    #: Тип исходного: text, image, document и другие; null, если его у нас нет
+    type: Optional[str]
 
 
 class _MessageSenderOutRequired(TypedDict):
@@ -1721,8 +1743,8 @@ class WebhookConversationStatusChanged(_WebhookConversationStatusChangedRequired
 
 
 class _WebhookCreateInRequired(TypedDict):
-    #: На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
-    event_types: List[Literal['message.incoming', 'message.outgoing', 'message.status', 'conversation.assigned', 'conversation.status_changed', 'conversation.note_added', 'session.connected', 'session.disconnected', 'deal.stage_changed', 'deal.closed', 'deal.created', 'deal.changed', 'contact.created', 'contact.updated', 'template.status_updated', 'template.quality_changed', 'template.category_changed', 'invoice.status_changed', 'task.created']]
+    #: На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
+    event_types: List[Literal['message.incoming', 'message.outgoing', 'message.status', 'message.edited', 'conversation.assigned', 'conversation.status_changed', 'conversation.note_added', 'session.connected', 'session.disconnected', 'deal.stage_changed', 'deal.closed', 'deal.created', 'deal.changed', 'contact.created', 'contact.updated', 'template.status_updated', 'template.quality_changed', 'template.category_changed', 'invoice.status_changed', 'task.created']]
     #: Адрес вашего сервера, куда Wazzapo отправляет события запросом POST: только https:// и только публичный адрес (localhost и внутренние сети нельзя), до 2048 символов. Пример: https://crm.example.kz/hooks/wazzapo
     url: str
 
@@ -1914,6 +1936,24 @@ class WebhookDeliveryOut(_WebhookDeliveryOutRequired, total=False):
     sent_at: Optional[str]
 
 
+class _WebhookEditedMessageRequired(TypedDict):
+    #: in: изменил клиент, out: изменили ваше сообщение
+    direction: Literal['in', 'out']
+
+
+class WebhookEditedMessage(_WebhookEditedMessageRequired, total=False):
+    #: Когда изменили, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+    edited_at: Optional[str]
+    #: id изменённого сообщения: тот же, что в message.incoming или message.outgoing
+    id: Optional[str]
+    #: Когда сообщение отправили, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+    sent_at: Optional[str]
+    #: Новый текст или подпись
+    text: str
+    #: text, image, video, document и другие
+    type: Optional[str]
+
+
 class _WebhookEventTypeListOutRequired(TypedDict):
     #: События на этой странице
     data: List[WebhookEventTypeOut]
@@ -1977,6 +2017,8 @@ _WebhookIncomingMessageOptional = TypedDict(
         "media_url": "Optional[str]",
         #: Имя клиента из профиля WhatsApp или из Wazzapo
         "name": "Optional[str]",
+        #: Клиент ответил цитатой: на какое сообщение; иначе null
+        "reply_to": "Optional[WebhookReplyTo]",
         #: Текст сообщения, подпись к файлу или текст нажатой кнопки
         "text": "str",
         #: Когда клиент отправил сообщение, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
@@ -2100,6 +2142,27 @@ class WebhookLocation(TypedDict, total=False):
     name: Optional[str]
 
 
+class _WebhookMessageEditedRequired(TypedDict):
+    #: Клиент диалога; в группе участник, который написал
+    contact: WebhookContactRef
+    #: Имя события, как поле event оболочки
+    event: str
+    #: Изменённое сообщение
+    message: WebhookEditedMessage
+
+
+class WebhookMessageEdited(_WebhookMessageEditedRequired, total=False):
+    """message.edited: сообщение изменили после отправки."""
+    #: Канал: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+    channel: Optional[str]
+    #: id диалога: тот же id, что в GET /api/v2/external/conversations
+    conversation_id: Optional[str]
+    #: Подключение (канал) в Wazzapo, например meta_103799815708451: у WhatsApp это meta_ + phone_number_id
+    session_id: Optional[str]
+    #: Когда произошло событие, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+    timestamp: Optional[str]
+
+
 class _WebhookMessageIncomingRequired(TypedDict):
     #: Клиент диалога; в группе участник, который написал
     contact: WebhookContactRef
@@ -2156,11 +2219,13 @@ class _WebhookMessageStatusRequired(TypedDict):
 
 
 class WebhookMessageStatus(_WebhookMessageStatusRequired, total=False):
+    #: Канал: whatsapp, instagram или messenger. Из Instagram приходит только read, из Messenger delivered и read; у них phone_number_id пустой
+    channel: Optional[str]
     #: id диалога: тот же id, что в GET /api/v2/external/conversations
     conversation_id: Optional[str]
     #: Причина у failed; иначе null
     error: Optional[WebhookStatusError]
-    #: wamid исходящего: message.id из message.outgoing или ответа отправки
+    #: id исходящего: message.id из message.outgoing или ответа отправки (у WhatsApp wamid)
     message_id: Optional[str]
     #: id номера WhatsApp, как phone_number_id в GET /api/v2/external/phone-numbers; null у других каналов
     phone_number_id: Optional[str]
@@ -2245,6 +2310,8 @@ class WebhookOutgoingMessage(TypedDict, total=False):
     id: Optional[str]
     #: Ссылка на файл; null у текста
     media_url: Optional[str]
+    #: Ответ цитатой: на какое сообщение; иначе null
+    reply_to: Optional[WebhookReplyTo]
     #: Шаблон WhatsApp, если сообщение шаблонное
     template: Optional[WebhookMessageTemplate]
     #: Текст или подпись; у шаблона его текст с подставленными значениями
@@ -2276,6 +2343,22 @@ class WebhookPipelineRef(TypedDict, total=False):
     id: Optional[str]
     #: Название воронки, например Продажи
     name: Optional[str]
+
+
+class _WebhookReplyToRequired(TypedDict):
+    #: id сообщения, на которое ответили: тот же, что в message.incoming или message.outgoing
+    id: str
+
+
+class WebhookReplyTo(_WebhookReplyToRequired, total=False):
+    #: in: исходное писал клиент, out: ваше сообщение; null, если его у нас нет
+    direction: Optional[Literal['in', 'out']]
+    #: Ссылка на файл исходного; null у текста
+    media_url: Optional[str]
+    #: Текст или подпись исходного; null, если его у нас нет или оно удалено
+    text: Optional[str]
+    #: Тип исходного: text, image, document и другие; null, если его у нас нет
+    type: Optional[str]
 
 
 class WebhookRetryOut(TypedDict):
@@ -2459,8 +2542,8 @@ class WebhookUpdateIn(TypedDict, total=False):
     """Меняются только переданные поля."""
     #: Подпись для себя, чтобы отличать приёмники, например «CRM: заявки». До 100 символов
     description: Optional[str]
-    #: Новый список событий целиком: заменяет старый. Чтобы добавить событие, передайте старые вместе с новым. На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
-    event_types: Optional[List[Literal['message.incoming', 'message.outgoing', 'message.status', 'conversation.assigned', 'conversation.status_changed', 'conversation.note_added', 'session.connected', 'session.disconnected', 'deal.stage_changed', 'deal.closed', 'deal.created', 'deal.changed', 'contact.created', 'contact.updated', 'template.status_updated', 'template.quality_changed', 'template.category_changed', 'invoice.status_changed', 'task.created']]]
+    #: Новый список событий целиком: заменяет старый. Чтобы добавить событие, передайте старые вместе с новым. На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
+    event_types: Optional[List[Literal['message.incoming', 'message.outgoing', 'message.status', 'message.edited', 'conversation.assigned', 'conversation.status_changed', 'conversation.note_added', 'session.connected', 'session.disconnected', 'deal.stage_changed', 'deal.closed', 'deal.created', 'deal.changed', 'contact.created', 'contact.updated', 'template.status_updated', 'template.quality_changed', 'template.category_changed', 'invoice.status_changed', 'task.created']]]
     #: false выключает доставку: события за это время не копятся и не придут потом. true включает снова и обнуляет consecutive_failures: так включают вебхук, выключенный автоматически после 10 провалов подряд
     is_active: Optional[bool]
     #: Новый адрес. Адрес вашего сервера, куда Wazzapo отправляет события запросом POST: только https:// и только публичный адрес (localhost и внутренние сети нельзя), до 2048 символов. Пример: https://crm.example.kz/hooks/wazzapo
@@ -2554,6 +2637,7 @@ __all__ = [
     "MediaUploadForm",
     "MediaUploadOut",
     "MessageContext",
+    "MessageReplyToOut",
     "MessageSenderOut",
     "MessageTemplateRefOut",
     "PhoneNumberListOut",
@@ -2625,6 +2709,7 @@ __all__ = [
     "WebhookDealStageChanged",
     "WebhookDeliveryListOut",
     "WebhookDeliveryOut",
+    "WebhookEditedMessage",
     "WebhookEventTypeListOut",
     "WebhookEventTypeOut",
     "WebhookFieldChange",
@@ -2634,6 +2719,7 @@ __all__ = [
     "WebhookInvoiceStatusChanged",
     "WebhookListOut",
     "WebhookLocation",
+    "WebhookMessageEdited",
     "WebhookMessageIncoming",
     "WebhookMessageOutgoing",
     "WebhookMessageStatus",
@@ -2644,6 +2730,7 @@ __all__ = [
     "WebhookOutgoingMessage",
     "WebhookPerson",
     "WebhookPipelineRef",
+    "WebhookReplyTo",
     "WebhookRetryOut",
     "WebhookSecretOut",
     "WebhookSession",
