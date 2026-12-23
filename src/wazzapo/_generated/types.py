@@ -396,6 +396,8 @@ class ConversationMessageOut(_ConversationMessageOutRequired, total=False):
     """Сообщение диалога или заметка сотрудника."""
     #: id диалога из GET /api/v2/external/conversations
     conversation_id: Optional[str]
+    #: Когда удалили, UTC в формате ISO 8601, например 2026-10-18T09:15:00Z; null, если не удаляли
+    deleted_at: Optional[str]
     #: Когда изменили, UTC в формате ISO 8601, например 2026-10-18T09:15:00Z; null, если не меняли
     edited_at: Optional[str]
     #: Только у входящего: клиент нажал кнопку или выбрал пункт списка, как message.interactive в вебхуке message.incoming. Кнопка сообщения type=interactive: type=button_reply и id = reply.id; быстрая кнопка шаблона: type=button, id и payload = payload кнопки. У остальных сообщений null
@@ -412,6 +414,8 @@ class ConversationMessageOut(_ConversationMessageOutRequired, total=False):
     reply_to: Optional[MessageReplyToOut]
     #: Доставка исходящего: pending (в очереди), sent (отправлено), delivered (доставлено), read (прочитано), failed (ошибка). Изменения приходят вебхуком message.status
     status: Optional[str]
+    #: Instagram: клиент ответил на вашу историю; иначе null. То же поле в вебхуке message.incoming
+    story_reply: Optional[MessageStoryReplyOut]
     #: Шаблон WhatsApp, если сообщение шаблонное; иначе null
     template: Optional[MessageTemplateRefOut]
     #: Текст или подпись к файлу; пустая строка у удалённого сообщения
@@ -909,6 +913,13 @@ class MessageSenderOut(_MessageSenderOutRequired, total=False):
     via: Optional[str]
     #: id сценария у workflow: тот же id, что в списке сценариев кабинета
     workflow_id: Optional[str]
+
+
+class MessageStoryReplyOut(TypedDict, total=False):
+    #: id истории Instagram, на которую ответил клиент
+    id: Optional[str]
+    #: Ссылка Meta на историю; работает около суток, потом история пропадает
+    url: Optional[str]
 
 
 class _MessageTemplateRefOutRequired(TypedDict):
@@ -1743,8 +1754,8 @@ class WebhookConversationStatusChanged(_WebhookConversationStatusChangedRequired
 
 
 class _WebhookCreateInRequired(TypedDict):
-    #: На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
-    event_types: List[Literal['message.incoming', 'message.outgoing', 'message.status', 'message.edited', 'conversation.assigned', 'conversation.status_changed', 'conversation.note_added', 'session.connected', 'session.disconnected', 'deal.stage_changed', 'deal.closed', 'deal.created', 'deal.changed', 'contact.created', 'contact.updated', 'template.status_updated', 'template.quality_changed', 'template.category_changed', 'invoice.status_changed', 'task.created']]
+    #: На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, message.deleted, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
+    event_types: List[Literal['message.incoming', 'message.outgoing', 'message.status', 'message.edited', 'message.deleted', 'conversation.assigned', 'conversation.status_changed', 'conversation.note_added', 'session.connected', 'session.disconnected', 'deal.stage_changed', 'deal.closed', 'deal.created', 'deal.changed', 'contact.created', 'contact.updated', 'template.status_updated', 'template.quality_changed', 'template.category_changed', 'invoice.status_changed', 'task.created']]
     #: Адрес вашего сервера, куда Wazzapo отправляет события запросом POST: только https:// и только публичный адрес (localhost и внутренние сети нельзя), до 2048 символов. Пример: https://crm.example.kz/hooks/wazzapo
     url: str
 
@@ -1899,6 +1910,22 @@ class WebhookDealStageChanged(_WebhookDealStageChangedRequired, total=False):
     to_stage: Optional[WebhookStage]
 
 
+class _WebhookDeletedMessageRequired(TypedDict):
+    #: in: удалил клиент, out: удалили ваше сообщение
+    direction: Literal['in', 'out']
+
+
+class WebhookDeletedMessage(_WebhookDeletedMessageRequired, total=False):
+    #: Когда удалили, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+    deleted_at: Optional[str]
+    #: id удалённого сообщения: тот же, что в message.incoming или message.outgoing
+    id: Optional[str]
+    #: Когда сообщение отправили, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+    sent_at: Optional[str]
+    #: Каким было сообщение: text, image, video, document и другие
+    type: Optional[str]
+
+
 class _WebhookDeliveryListOutRequired(TypedDict):
     #: Доставки на этой странице, новые первыми
     data: List[WebhookDeliveryOut]
@@ -2019,6 +2046,8 @@ _WebhookIncomingMessageOptional = TypedDict(
         "name": "Optional[str]",
         #: Клиент ответил цитатой: на какое сообщение; иначе null
         "reply_to": "Optional[WebhookReplyTo]",
+        #: Instagram: клиент ответил на вашу историю; иначе null
+        "story_reply": "Optional[WebhookStoryReply]",
         #: Текст сообщения, подпись к файлу или текст нажатой кнопки
         "text": "str",
         #: Когда клиент отправил сообщение, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
@@ -2140,6 +2169,27 @@ class WebhookLocation(TypedDict, total=False):
     longitude: Optional[float]
     #: Название места, если клиент выбрал место, а не точку
     name: Optional[str]
+
+
+class _WebhookMessageDeletedRequired(TypedDict):
+    #: Клиент диалога; в группе участник, который написал
+    contact: WebhookContactRef
+    #: Имя события, как поле event оболочки
+    event: str
+    #: Удалённое сообщение
+    message: WebhookDeletedMessage
+
+
+class WebhookMessageDeleted(_WebhookMessageDeletedRequired, total=False):
+    """message.deleted: сообщение удалили, текста и файла у нас больше нет."""
+    #: Канал: whatsapp, telegram, instagram, webchat (чат на сайте), olx, satu, email
+    channel: Optional[str]
+    #: id диалога: тот же id, что в GET /api/v2/external/conversations
+    conversation_id: Optional[str]
+    #: Подключение (канал) в Wazzapo, например meta_103799815708451: у WhatsApp это meta_ + phone_number_id
+    session_id: Optional[str]
+    #: Когда произошло событие, UTC в формате ISO 8601, например 2026-10-18T09:15:02Z
+    timestamp: Optional[str]
 
 
 class _WebhookMessageEditedRequired(TypedDict):
@@ -2412,6 +2462,13 @@ class WebhookStatusError(TypedDict, total=False):
     message: str
 
 
+class WebhookStoryReply(TypedDict, total=False):
+    #: id истории Instagram, на которую ответил клиент
+    id: Optional[str]
+    #: Ссылка Meta на историю; работает около суток, потом история пропадает
+    url: Optional[str]
+
+
 class _WebhookTaskRequired(TypedDict):
     #: id задачи, как id в TaskOut: по нему задачу меняют и закрывают через PATCH /api/v2/external/tasks/{task_id}. Отдельного GET /tasks нет: задачи сделки отдаёт GET /api/v2/external/deals/{deal_id}/tasks
     id: str
@@ -2542,8 +2599,8 @@ class WebhookUpdateIn(TypedDict, total=False):
     """Меняются только переданные поля."""
     #: Подпись для себя, чтобы отличать приёмники, например «CRM: заявки». До 100 символов
     description: Optional[str]
-    #: Новый список событий целиком: заменяет старый. Чтобы добавить событие, передайте старые вместе с новым. На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
-    event_types: Optional[List[Literal['message.incoming', 'message.outgoing', 'message.status', 'message.edited', 'conversation.assigned', 'conversation.status_changed', 'conversation.note_added', 'session.connected', 'session.disconnected', 'deal.stage_changed', 'deal.closed', 'deal.created', 'deal.changed', 'contact.created', 'contact.updated', 'template.status_updated', 'template.quality_changed', 'template.category_changed', 'invoice.status_changed', 'task.created']]]
+    #: Новый список событий целиком: заменяет старый. Чтобы добавить событие, передайте старые вместе с новым. На какие события подписаться, хотя бы одно; список с описаниями: GET /webhook-event-types. Сейчас: message.incoming, message.outgoing, message.status, message.edited, message.deleted, conversation.assigned, conversation.status_changed, conversation.note_added, session.connected, session.disconnected, deal.stage_changed, deal.closed, deal.created, deal.changed, contact.created, contact.updated, template.status_updated, template.quality_changed, template.category_changed, invoice.status_changed, task.created
+    event_types: Optional[List[Literal['message.incoming', 'message.outgoing', 'message.status', 'message.edited', 'message.deleted', 'conversation.assigned', 'conversation.status_changed', 'conversation.note_added', 'session.connected', 'session.disconnected', 'deal.stage_changed', 'deal.closed', 'deal.created', 'deal.changed', 'contact.created', 'contact.updated', 'template.status_updated', 'template.quality_changed', 'template.category_changed', 'invoice.status_changed', 'task.created']]]
     #: false выключает доставку: события за это время не копятся и не придут потом. true включает снова и обнуляет consecutive_failures: так включают вебхук, выключенный автоматически после 10 провалов подряд
     is_active: Optional[bool]
     #: Новый адрес. Адрес вашего сервера, куда Wazzapo отправляет события запросом POST: только https:// и только публичный адрес (localhost и внутренние сети нельзя), до 2048 символов. Пример: https://crm.example.kz/hooks/wazzapo
@@ -2639,6 +2696,7 @@ __all__ = [
     "MessageContext",
     "MessageReplyToOut",
     "MessageSenderOut",
+    "MessageStoryReplyOut",
     "MessageTemplateRefOut",
     "PhoneNumberListOut",
     "PhoneNumberOut",
@@ -2707,6 +2765,7 @@ __all__ = [
     "WebhookDealContact",
     "WebhookDealCreated",
     "WebhookDealStageChanged",
+    "WebhookDeletedMessage",
     "WebhookDeliveryListOut",
     "WebhookDeliveryOut",
     "WebhookEditedMessage",
@@ -2719,6 +2778,7 @@ __all__ = [
     "WebhookInvoiceStatusChanged",
     "WebhookListOut",
     "WebhookLocation",
+    "WebhookMessageDeleted",
     "WebhookMessageEdited",
     "WebhookMessageIncoming",
     "WebhookMessageOutgoing",
@@ -2736,6 +2796,7 @@ __all__ = [
     "WebhookSession",
     "WebhookStage",
     "WebhookStatusError",
+    "WebhookStoryReply",
     "WebhookTask",
     "WebhookTaskCreated",
     "WebhookTemplateEvent",

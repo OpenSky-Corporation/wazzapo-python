@@ -16,6 +16,7 @@ from .types import (
     WebhookDealCreated,
     WebhookDealStageChanged,
     WebhookInvoiceStatusChanged,
+    WebhookMessageDeleted,
     WebhookMessageEdited,
     WebhookMessageIncoming,
     WebhookMessageOutgoing,
@@ -128,8 +129,18 @@ class InvoiceStatusChangedEvent(TypedDict):
     timestamp: str
 
 
+class MessageDeletedEvent(TypedDict):
+    """message.deleted: Сообщение удалили: клиент в WhatsApp или Instagram, менеджер в чате или через API, сотрудник с телефона компании"""
+    #: Данные события
+    data: WebhookMessageDeleted
+    #: Имя события
+    event: Literal['message.deleted']
+    #: Когда Wazzapo создал доставку события, UTC, ISO 8601 с Z, например 2026-10-18T09:15:02.481000Z; одно во всех повторах. Время самого события: в data
+    timestamp: str
+
+
 class MessageEditedEvent(TypedDict):
-    """message.edited: Сообщение изменили: клиент в WhatsApp, менеджер в чате или через API, сотрудник с телефона компании"""
+    """message.edited: Сообщение изменили: клиент в WhatsApp или Instagram, менеджер в чате или через API, сотрудник с телефона компании"""
     #: Данные события
     data: WebhookMessageEdited
     #: Имя события
@@ -249,6 +260,7 @@ WebhookEvent = Union[
     DealCreatedEvent,
     DealStageChangedEvent,
     InvoiceStatusChangedEvent,
+    MessageDeletedEvent,
     MessageEditedEvent,
     MessageIncomingEvent,
     MessageOutgoingEvent,
@@ -274,6 +286,7 @@ EVENT_TYPES: Dict[str, Any] = {
     "deal.created": DealCreatedEvent,
     "deal.stage_changed": DealStageChangedEvent,
     "invoice.status_changed": InvoiceStatusChangedEvent,
+    "message.deleted": MessageDeletedEvent,
     "message.edited": MessageEditedEvent,
     "message.incoming": MessageIncomingEvent,
     "message.outgoing": MessageOutgoingEvent,
@@ -300,6 +313,7 @@ __all__ = [
     "DealCreatedEvent",
     "DealStageChangedEvent",
     "InvoiceStatusChangedEvent",
+    "MessageDeletedEvent",
     "MessageEditedEvent",
     "MessageIncomingEvent",
     "MessageOutgoingEvent",
