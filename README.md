@@ -179,6 +179,8 @@ hook = client.webhooks.create({"url": "https://example.kz/wazzapo", "event_types
 secret = hook["secret"]
 ```
 
+Ответ клиента цитатой приходит в `message.incoming` с полем `message.reply_to`: id исходного сообщения, его текст и `direction` (`in` писал клиент, `out` вы). Изменённое сообщение приходит событием `message.edited` (новый текст в `message.text`, время правки в `message.edited_at`), только если оно есть в `event_types`.
+
 Проверяйте подпись на сыром теле запроса, до разбора JSON. `verify` сверяет подпись и время (допуск 5 минут) и возвращает событие. Без секрета (пустая строка или `None`, например не задана переменная окружения) `verify` сразу бросает `WebhookVerificationError`: так поддельный запрос не пройдёт. Та же ошибка, если подписи нет, она чужая, запрос старый или тело не JSON.
 
 FastAPI:
